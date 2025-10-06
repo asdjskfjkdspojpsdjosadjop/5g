@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+  <title>ORBITA — Satellite Internet (Fake Demo)</title>
+  <style>
+    :root{
+      --bg-0:#070a14;
+      --bg-1:#0b132b;
+      --bg-2:#0a0f24;
+      --glass:#0f1835a6;
+      --line:#2f3b66cc;
+      --txt:#dbe6ff;
+      --muted:#8fa3c9;
+      --accent:#8ac8ff;
+      --good:#17d47f;
+      --warn:#ffc857;
+      --bad:#ff4d5e;
+      --shadow: 0 10px 30px #0008, inset 0 1px 0 #ffffff12, inset 0 -1px 0 #00000060;
+      --radius: 18px;
+    }
+
+    /* ---------- Space backdrop ---------- */
+    html,body{ height:100%; }
+    body{
+      margin:0; color:var(--txt); font:500 16px/1.4 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "SF Pro Display", Arial;
+      background:
+        radial-gradient(1200px 800px at 75% 15%, #18306055 0%, transparent 60%) ,
+        radial-gradient(800px 600px at 10% 40%, #1a306055 0%, transparent 60%),
+        radial-gradient(2200px 1200px at 50% -20%, #0a1028 0%, #070a14 70%);
+      overflow-x:hidden;
+    }
+    .stars, .stars::before, .stars::after{
+      position:fixed; inset:-50vmax;
+      background-image:
+        radial-gradient(2px 2px at 20% 30%, #ffffffcc 0 35%, transparent 36%),
+        radial-gradient(1.5px 1.5px at 70% 60%, #a3baffaa 0 35%, transparent 36%),
+        radial-gradient(1px 1px at 40% 80%, #7aa7ffaa 0 35%, transparent 36%),
+        radial-gradient(1.2px 1.2px at 85% 10%, #d1deffb3 0 35%, transparent 36%);
+      animation: twinkle 12s linear infinite;
+      pointer-events:none; z-index:-1;
+      filter: drop-shadow(0 0 6px #b7cbff55);
+    }
+    .stars::before{content:""; transform:translateZ(0) scale(1.4); opacity:.4; animation-duration:22s;}
+    .stars::after {content:""; transform:translateZ(0) scale(1.8); opacity:.2; animation-duration:35s;}
+    @keyframes twinkle{ from{transform:translate3d(0,0,0)} to{transform:translate3d(-400px, -200px,0)} }
+
+    /* ---------- App shell ---------- */
+    .app{
+      max-width: 960px; margin: clamp(10px, 3.5vmin, 32px) auto;
+      padding: 18px 18px 28px;
+      background: linear-gradient(180deg, #0e1634c5, #0a1029b5);
+      border:1px solid #ffffff0e; border-radius: 24px; box-shadow: var(--shadow);
+      backdrop-filter: blur(12px) saturate(1.15);
+    }
+
+    .topbar{
+      display:flex; align-items:center; gap:14px; justify-content:space-between;
+      margin-bottom: 14px;
+    }
+    .brand{
+      display:flex; align-items:center; gap:12px; font-weight:700; letter-spacing:.08em;
+      text-transform:uppercase; color:#e9f1ff;
+    }
+    .brand .logo{
+      width:38px; height:38px; display:grid; place-items:center;
+      border-radius:12px; background: linear-gradient(145deg, #162557, #0f1a3f);
+      box-shadow: var(--shadow);
+    }
+    .brand .wordmark{
+      font-size: clamp(14px, 2.8vw, 18px);
+      background: linear-gradient(90deg, #8ac8ff, #a8ffe7 60%, #fff5a5 120%);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+      filter: drop-shadow(0 1px 8px #62c3ff2f);
+    }
+
+    /* ---------- Status pill ---------- */
+    .status{
+      display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius: 999px;
+      font-weight:700; letter-spacing:.02em; border:1px solid #ffffff1a; box-shadow: var(--shadow);
+      background: linear-gradient(180deg, #0e1534, #10183a);
+      white-space:nowrap; max-width: 100%; overflow:hidden; text-overflow:ellipsis;
+    }
+    .dot{ width:10px; height:10px; border-radius:50%; box-shadow:0 0 14px currentColor; }
+    .status.bad { color: var(--bad) }
+    .status.warn{ color: var(--warn)}
+    .status.good{ color: var(--good)}
+    .status .text { color: #e6eeff; font-weight:600; }
+    .status.bad .text b{ color: var(--bad); }
+    .status.warn .text b{ color: var(--warn); }
+    .status.good .text b{ color: var(--good); }
+
+    /* ---------- Satellite picker ---------- */
+    .picker-wrap{ margin-top: 6px; }
+    .picker-head{
+      display:flex; align-items:center; justify-content:flex-end; gap:10px;
+      margin: 8px 4px 10px;
+    }
+    .controls { display:flex; gap:8px }
+    .ghost-btn{
+      appearance:none; border:none; outline:none; cursor:pointer;
+      display:grid; place-items:center;
+      width:40px; height:40px; border-radius:12px;
+      background: linear-gradient(180deg, #0c1432e6, #0b1230e6);
+      border:1px solid #ffffff14; box-shadow: var(--shadow); color:#cfe2ff;
+      transition: transform .15s ease, filter .15s ease, background .3s ease;
+    }
+    .ghost-btn:active{ transform: scale(.97) }
+    .ghost-btn[disabled]{ filter: grayscale(0.8) contrast(.8); opacity:.6; cursor:not-allowed }
+
+    .carousel{
+      display:flex; gap:18px; overflow-x:auto; padding: 6px 4px 2px 4px;
+      scroll-snap-type:x mandatory; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .carousel::-webkit-scrollbar{ display:none }
+    .card{
+      flex: 0 0 82%; max-width: 82%;
+      scroll-snap-align:center; position:relative; isolation:isolate;
+      border-radius: var(--radius);
+      background:
+        radial-gradient(600px 200px at 50% 0%, #1a2a64b3 0, transparent 70%),
+        linear-gradient(180deg, #0f1835f0, #0b132be6 70%, #0a1129f0);
+      border:1px solid #ffffff14; box-shadow: var(--shadow);
+      padding: 16px 16px 18px; overflow:hidden;
+      transform: translateZ(0);
+      transition: transform .3s ease, filter .3s ease, border-color .3s ease;
+    }
+    .card.active{ transform: scale(1.02); border-color:#7ebeff44; filter: drop-shadow(0 8px 30px #0d8fff22) }
+    .card h3{
+      margin: 6px 0 4px; font-size: clamp(18px, 4.6vw, 24px); letter-spacing:.04em;
+      display:flex; align-items:center; gap:8px;
+    }
+    .badge{
+      padding:6px 10px; border-radius:999px; font-size:12px; letter-spacing:.06em; font-weight:800; text-transform:uppercase;
+      border:1px solid #ffffff1f; color:#d8eaff;
+      background: linear-gradient(180deg, #142257, #0c1434);
+      box-shadow: inset 0 0 12px #7ebeff1c;
+    }
+    .row{ display:flex; flex-wrap:wrap; gap:14px 18px; align-items:center; color:#cfe2ffcc }
+    .row .kv{ display:flex; align-items:center; gap:8px; font-size:14px }
+    .row .kv svg{ opacity:.9 }
+
+    /* thumbnail */
+    .thumb{
+      width:100%; aspect-ratio: 16 / 9; border-radius: calc(var(--radius) - 2px);
+      overflow:hidden; box-shadow: var(--shadow); background:#0a1020;
+      position:relative;
+    }
+    .thumb img{
+      width:100%; height:100%; object-fit:cover; display:block; filter: saturate(1.1) contrast(1.05);
+      transform: scale(1.02);
+    }
+    .thumb::after{
+      content:""; position:absolute; inset:0;
+      background: linear-gradient(to top, #0a1236aa 0%, transparent 45%);
+    }
+
+    .cover{
+      position:absolute; inset:auto -20% -40% -20%; height: 160px; pointer-events:none;
+      background:
+        radial-gradient(50% 100% at 50% 0%, #8ac8ff22 0, transparent 60%),
+        conic-gradient(from 200deg at 52% 60%, #5ac7ff44, #8affcf33, #fff4a444, #5ac7ff44);
+      filter: blur(30px) saturate(1.3); opacity:.6;
+    }
+
+    /* ---------- Gauge ---------- */
+    .gauge-wrap{
+      margin-top: 18px; padding: 16px;
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, #0b1230ee, #0b1332e6 70%, #0a122df0);
+      border:1px solid #ffffff14; box-shadow: var(--shadow);
+      position:relative; overflow:hidden;
+    }
+    .gauge-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px }
+    .big{
+      font-size: clamp(22px, 6.2vw, 34px); font-weight:800; letter-spacing:.02em;
+      display:flex; align-items:baseline; gap:10px;
+    }
+    .big .unit{ font-size:.48em; color:var(--muted); font-weight:700 }
+    .sub{ color:var(--muted); font-size:14px }
+    .meter{
+      width:100%; max-width: 720px; margin: 6px auto 0; display:block;
+      overflow:visible;
+    }
+    .legend{
+      display:flex; gap:14px; justify-content:center; margin-top: -6px; color:#a9bade; font-size:12px;
+    }
+    .legend .dot{width:10px; height:10px}
+    .gauge-glow{
+      position:absolute; inset:auto -20% 0 -20%; height:40%;
+      background: radial-gradient(60% 100% at 50% 0, #70ffe620, transparent 70%);
+      filter: blur(30px);
+    }
+
+    /* ---------- Footer ---------- */
+    .footer{
+      margin-top: 16px; display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap;
+      color:#9db3df; font-size:12px; opacity:.85
+    }
+    .link-btn{
+      appearance:none; border:none; cursor:pointer;
+      border-radius: 999px; padding:10px 14px; font-weight:700; letter-spacing:.02em;
+      color:#0b1230; background: linear-gradient(180deg, #a8ffe7, #8ac8ff);
+      box-shadow: 0 6px 18px #2abaff44, inset 0 1px 0 #fff8;
+    }
+    .link-btn:active{ transform: translateY(1px) }
+
+    @media (min-width: 920px){
+      .card{ flex-basis: 46%; max-width:46% }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars"></div>
+  <div class="app" id="app">
+    <!-- Top bar -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <!-- Satellite dish icon -->
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 19a7 7 0 1 1 9.9-9.9l-2.1 2.1A4 4 0 1 0 9 15l-2.1 2.1Z" fill="#9fd4ff"/>
+            <path d="M14.5 9.5 20 4l.7.7-5.5 5.5-.7-.7Z" fill="#a8ffe7"/>
+            <circle cx="9" cy="15" r="2" fill="#fff4a4"/>
+          </svg>
+        </div>
+        <div class="wordmark">ORBITA</div>
+      </div>
+
+      <div class="status bad" id="statusPill" role="status" aria-live="polite">
+        <span class="dot" style="background:var(--bad)"></span>
+        <span class="text"><b>You're not connected</b> to satellite internet</span>
+      </div>
+    </div>
+
+    <!-- Picker -->
+    <section class="picker-wrap">
+      <div class="picker-head">
+        <!-- Hint removed per request -->
+        <div class="controls">
+          <button class="ghost-btn" id="prevBtn" title="Previous">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M15 5 8 12l7 7" stroke="#cfe2ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button class="ghost-btn" id="nextBtn" title="Next">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="m9 5 7 7-7 7" stroke="#cfe2ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button class="ghost-btn" id="resetBtn" title="Reset">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M3 10a9 9 0 1 1 2.64 6.36" stroke="#cfe2ff" stroke-width="2" stroke-linecap="round"/>
+              <path d="M3 10h6" stroke="#cfe2ff" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="carousel" id="carousel" aria-label="Satellites">
+        <!-- Card 1 -->
+        <article class="card active" data-speed="1800" data-name="STARLINK V2" tabindex="0" aria-roledescription="card">
+          <div class="thumb">
+            <img src="https://i.ibb.co/LdKPwJYd/2025-10-06-12-57-07.png" alt="STARLINK V2 satellite render"/>
+          </div>
+          <span class="badge">Ka‑band • LEO</span>
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 5h10l8 8v6h-8L3 10V5Zm10 0v8h8" stroke="#8ac8ff" stroke-width="1.5"/>
+            </svg>
+            STARLINK V2
+          </h3>
+          <div class="row">
+            <div class="kv">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2v4M12 18v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M2 12h4M18 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83" stroke="#a8ffe7" stroke-width="1.6" stroke-linecap="round"/></svg>
+              Elevation 75°
+            </div>
+            <div class="kv">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2 12a8 8 0 1 0 16 0" stroke="#fff4a4" stroke-width="1.6"/></svg>
+              Latency ~18 ms
+            </div>
+            <div class="kv">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2 12h12" stroke="#8ac8ff" stroke-width="1.6" stroke-linecap="round"/><path d="M16 12h6" stroke="#8ac8ff55" stroke-width="1.6" stroke-linecap="round"/></svg>
+              Up to 1.8 Gbps
+            </div>
+          </div>
+          <div class="cover"></div>
+        </article>
+
+        <!-- Card 2 -->
+        <article class="card" data-speed="950" data-name="GOES‑U" tabindex="0" aria-roledescription="card">
+          <div class="thumb">
+            <img src="https://i.ibb.co/0p50fQrm/2025-10-06-12-56-59.png" alt="GOES-U satellite render"/>
+          </div>
+          <span class="badge">GEO • NOAA</span>
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m12 3 4 7-7-4-4 7 7 4 4-7" stroke="#8ac8ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            GOES‑U
+          </h3>
+          <div class="row">
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#a8ffe7" stroke-width="1.6"/><path d="M12 2v10l6 6" stroke="#a8ffe7" stroke-width="1.6"/></svg> Elevation 52°</div>
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2 12a8 8 0 1 0 16 0" stroke="#fff4a4" stroke-width="1.6"/></svg> Latency ~28 ms</div>
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2 12h12" stroke="#8ac8ff" stroke-width="1.6" stroke-linecap="round"/><path d="M16 12h6" stroke="#8ac8ff55" stroke-width="1.6" stroke-linecap="round"/></svg> Up to 950 Mbps</div>
+          </div>
+          <div class="cover"></div>
+        </article>
+
+        <!-- Card 3 -->
+        <article class="card" data-speed="1200" data-name="TDRS‑M" tabindex="0" aria-roledescription="card">
+          <div class="thumb">
+            <img src="https://i.ibb.co/ksV8RqTr/2025-10-06-12-57-04.png" alt="TDRS-M satellite render"/>
+          </div>
+          <span class="badge">Ka‑band • GEO</span>
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 12h18M12 3v18" stroke="#8ac8ff" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            TDRS‑M
+          </h3>
+          <div class="row">
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2 6 22l6-6 6 6-6-20Z" stroke="#a8ffe7" stroke-width="1.6"/></svg> Elevation 63°</div>
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2 12a8 8 0 1 0 16 0" stroke="#fff4a4" stroke-width="1.6"/></svg> Latency ~22 ms</div>
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2 12h12" stroke="#8ac8ff" stroke-width="1.6" stroke-linecap="round"/><path d="M16 12h6" stroke="#8ac8ff55" stroke-width="1.6" stroke-linecap="round"/></svg> Up to 1.2 Gbps</div>
+          </div>
+          <div class="cover"></div>
+        </article>
+
+        <!-- Card 4 -->
+        <article class="card" data-speed="1500" data-name="AEHF‑6" tabindex="0" aria-roledescription="card">
+          <div class="thumb">
+            <img src="https://i.ibb.co/rRwrWt5Q/2025-10-06-12-56-55.png" alt="AEHF-6 satellite render"/>
+          </div>
+          <span class="badge">X/Ka‑band • GEO</span>
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m4 12 7-7 7 7-7 7-7-7Z" stroke="#8ac8ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            AEHF‑6
+          </h3>
+          <div class="row">
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 12h18M12 3v18" stroke="#a8ffe7" stroke-width="1.6" stroke-linecap="round"/></svg> Elevation 71°</div>
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2 12a8 8 0 1 0 16 0" stroke="#fff4a4" stroke-width="1.6"/></svg> Latency ~19 ms</div>
+            <div class="kv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2 12h12" stroke="#8ac8ff" stroke-width="1.6" stroke-linecap="round"/><path d="M16 12h6" stroke="#8ac8ff55" stroke-width="1.6" stroke-linecap="round"/></svg> Up to 1.5 Gbps</div>
+          </div>
+          <div class="cover"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Gauge -->
+    <section class="gauge-wrap">
+      <div class="gauge-head">
+        <div class="big">
+          <span id="speedLabel">0.2</span><span class="unit" id="unitLabel">Mbps</span>
+        </div>
+        <div class="sub" id="metaLabel">Latency 120 ms • Jitter 70 ms • Stream unstable</div>
+      </div>
+
+      <svg class="meter" viewBox="0 0 400 240" width="100%" height="auto" aria-hidden="true">
+        <defs>
+          <!-- FIX: gradient is now pinned to the full arc space (userSpaceOnUse) -->
+          <linearGradient id="gaugeGradient" x1="60" y1="200" x2="340" y2="200" gradientUnits="userSpaceOnUse">
+            <stop offset="0%"  stop-color="#ff4d5e"/>
+            <stop offset="35%" stop-color="#ffc857"/>
+            <stop offset="70%" stop-color="#8ac8ff"/>
+            <stop offset="100%" stop-color="#17d47f"/>
+          </linearGradient>
+          <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- Full arc track & progress share the same 'd' -->
+        <path id="arcTrack" d="" stroke="#24315c" stroke-width="16" fill="none" opacity=".9" stroke-linecap="round"/>
+        <path id="arcProgress" d="" stroke="url(#gaugeGradient)" stroke-width="16" fill="none" filter="url(#softGlow)" stroke-linecap="round"/>
+
+        <!-- Ticks -->
+        <g id="ticks" stroke="#90a7d966" stroke-width="2"></g>
+
+        <!-- Needle -->
+        <g id="needle" transform="rotate(90 200 200)">
+          <circle cx="200" cy="200" r="7" fill="#e9f1ff" opacity=".95"/>
+          <path d="M200 58 L203 200 L197 200 Z" fill="#e9f1ff"/>
+        </g>
+      </svg>
+
+      <div class="legend">
+        <span class="dot" style="background:#ff4d5e"></span>poor
+        <span class="dot" style="background:#ffc857"></span>average
+        <span class="dot" style="background:#17d47f"></span>insanely fast 🚀
+      </div>
+      <div class="gauge-glow" aria-hidden="true"></div>
+    </section>
+
+    <div class="footer">
+      <div>UI demo for inspiration. Nothing actually connects 😉</div>
+      <button class="link-btn" id="replayBtn">Run connection again</button>
+    </div>
+  </div>
+
+  <script>
+    /* ---------- Helpers: geometry for gauge ---------- */
+    function polarToCartesian(cx, cy, r, angleDeg){
+      const a = (angleDeg) * Math.PI/180;
+      return { x: cx + (r * Math.cos(a)), y: cy + (r * Math.sin(a)) };
+    }
+    function describeArc(cx, cy, r, startAngle, endAngle){
+      const s = polarToCartesian(cx, cy, r, endAngle);
+      const e = polarToCartesian(cx, cy, r, startAngle);
+      const largeArcFlag = endAngle - startAngle <= 180 ? "0" : "1";
+      return `M ${s.x} ${s.y} A ${r} ${r} 0 ${largeArcFlag} 0 ${e.x} ${e.y}`;
+    }
+
+    /* ---------- DOM hooks ---------- */
+    const carousel   = document.getElementById('carousel');
+    const cards      = Array.from(carousel.querySelectorAll('.card'));
+    const prevBtn    = document.getElementById('prevBtn');
+    const nextBtn    = document.getElementById('nextBtn');
+    const resetBtn   = document.getElementById('resetBtn');
+    const replayBtn  = document.getElementById('replayBtn');
+    const statusPill = document.getElementById('statusPill');
+    const speedLabel = document.getElementById('speedLabel');
+    const unitLabel  = document.getElementById('unitLabel');
+    const metaLabel  = document.getElementById('metaLabel');
+
+    /* ---------- Gauge setup ---------- */
+    const arcTrack    = document.getElementById('arcTrack');
+    const arcProgress = document.getElementById('arcProgress');
+    const ticks       = document.getElementById('ticks');
+    const needle      = document.getElementById('needle');
+
+    const CX=200, CY=200, R=140, START=180, END=0; // top semicircle left->right
+    const fullArcD = describeArc(CX, CY, R, START, END);
+    arcTrack.setAttribute('d', fullArcD);
+    arcProgress.setAttribute('d', fullArcD);
+
+    // ticks every 10%
+    const tickCount = 11;
+    for (let i=0;i<tickCount;i++){
+      const ratio = i/(tickCount-1);
+      const angle = 180 - (ratio*180);
+      const p1 = polarToCartesian(CX, CY, R-6, angle);
+      const p2 = polarToCartesian(CX, CY, R+6, angle);
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1', p1.x); line.setAttribute('y1', p1.y);
+      line.setAttribute('x2', p2.x); line.setAttribute('y2', p2.y);
+      ticks.appendChild(line);
+    }
+
+    // FIX: lock gradient placement and reveal progress via dashoffset
+    let arcLen = arcProgress.getTotalLength();
+    arcProgress.style.strokeDasharray = `${arcLen}`;
+    arcProgress.style.strokeDashoffset = `${arcLen}`;
+
+    let maxMbps = 2000; // 2 Gbps scale
+    let currentMbps = 0.2;
+
+    function setGauge(mbps){
+      const clamped = Math.max(0, Math.min(maxMbps, mbps));
+      const ratio = clamped / maxMbps;
+
+      // reveal portion of the full arc
+      arcProgress.style.strokeDashoffset = `${arcLen * (1 - ratio)}`;
+
+      // rotate needle: 0% -> left (90deg), 100% -> right (-90deg)
+      const angle = 180 * ratio;
+      needle.setAttribute('transform', `rotate(${90 - angle} ${CX} ${CY})`);
+
+      // value & unit formatting
+      const isGbps = clamped >= 1000;
+      const num = isGbps ? (clamped/1000).toFixed(2).replace(/\.00$/,'') : (clamped < 1 ? clamped.toFixed(1) : Math.round(clamped).toString());
+      speedLabel.textContent = Number(num).toLocaleString('en-US');
+      unitLabel.textContent  = isGbps ? 'Gbps' : 'Mbps';
+    }
+
+    /* ---------- Picker (scroll-snap) ---------- */
+    let activeIdx = 0;
+    let connectTimer = null;
+
+    function centerTo(idx){
+      const card = cards[idx];
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      const wrap = carousel.getBoundingClientRect();
+      const delta = (rect.left + rect.width/2) - (wrap.left + wrap.width/2);
+      carousel.scrollBy({left: delta, behavior:'smooth'});
+    }
+    function updateActive(){
+      const wrap = carousel.getBoundingClientRect();
+      const centerX = wrap.left + wrap.width/2;
+      let best = {idx:0, d: 1e9};
+      cards.forEach((c,i)=>{
+        const r = c.getBoundingClientRect();
+        const cx = r.left + r.width/2;
+        const d = Math.abs(cx - centerX);
+        if (d < best.d) best = {idx:i, d};
+      });
+      if (best.idx !== activeIdx){
+        cards[activeIdx]?.classList.remove('active');
+        activeIdx = best.idx;
+        cards[activeIdx].classList.add('active');
+        armConnect();
+      }
+      prevBtn.disabled = activeIdx === 0;
+      nextBtn.disabled = activeIdx === cards.length - 1;
+    }
+    function armConnect(){
+      if (connectTimer) clearTimeout(connectTimer);
+      connectTimer = setTimeout(()=> startConnecting(cards[activeIdx]), 700);
+    }
+    carousel.addEventListener('scroll', debounce(updateActive, 80));
+    prevBtn.addEventListener('click', ()=>{ centerTo(Math.max(0, activeIdx-1)); });
+    nextBtn.addEventListener('click', ()=>{ centerTo(Math.min(cards.length-1, activeIdx+1)); });
+    resetBtn.addEventListener('click', resetDemo);
+    replayBtn.addEventListener('click', ()=> startConnecting(cards[activeIdx]) );
+    window.addEventListener('keydown', (e)=>{
+      if (e.key === 'ArrowLeft') centerTo(Math.max(0, activeIdx-1));
+      if (e.key === 'ArrowRight') centerTo(Math.min(cards.length-1, activeIdx+1));
+    });
+
+    function debounce(fn, wait){ let t; return (...args)=>{ clearTimeout(t); t=setTimeout(()=>fn(...args), wait); } }
+
+    /* ---------- Status helpers ---------- */
+    function setStatus(mode, text){
+      statusPill.classList.remove('bad','warn','good');
+      statusPill.classList.add(mode);
+      const dotColor = getComputedStyle(document.documentElement).getPropertyValue(
+        mode === 'bad' ? '--bad' : mode === 'warn' ? '--warn' : '--good'
+      ).trim();
+      statusPill.innerHTML = `<span class="dot" style="background:${dotColor}"></span><span class="text">${text}</span>`;
+    }
+
+    /* ---------- Weak network idle animation ---------- */
+    let weakAnim = null;
+    function startWeakIdle(){
+      stopWeakIdle();
+      function tick(){
+        const target = 0.1 + Math.random()*1.1; // 0.1..1.2 Mbps
+        animateGauge(currentMbps, target, 1200 + Math.random()*800, (v)=>{ currentMbps = v; });
+        weakAnim = setTimeout(tick, 1500);
+      }
+      tick();
+      metaLabel.textContent = `Latency 120 ms • Jitter 70 ms • Stream unstable`;
+    }
+    function stopWeakIdle(){
+      if (weakAnim){ clearTimeout(weakAnim); weakAnim = null; }
+    }
+
+    /* ---------- Connection flow ---------- */
+    let connecting = false;
+    function startConnecting(card){
+      if (connecting) return;
+      connecting = true;
+      stopWeakIdle();
+      const satName = card.dataset.name || 'SATELLITE';
+      const target = Number(card.dataset.speed || 1200);
+
+      setStatus('warn', `<b>Aiming antenna</b> at ${satName}…`);
+      metaLabel.textContent = `Calibrating gimbal • Searching beam • Please wait`;
+      animateGauge(currentMbps, 15 + Math.random()*10, 800, (v)=> currentMbps=v);
+
+      setTimeout(()=>{
+        setStatus('warn', `<b>Establishing link</b> with ${satName}…`);
+        metaLabel.textContent = `Channel auth • Parameter negotiation`;
+        animateGauge(currentMbps, 80 + Math.random()*120, 900, (v)=> currentMbps=v);
+      }, 900);
+
+      setTimeout(()=>{
+        setStatus('good', `<b>Connected</b> to satellite internet • ${satName}`);
+        metaLabel.textContent = `Latency 14 ms • Jitter 1.2 ms • Link: stable`;
+        animateGauge(currentMbps, target, 2000, (v)=> currentMbps=v, easeOutCubic);
+        // small turbo finish
+        setTimeout(()=> animateGauge(currentMbps, Math.min(maxMbps, target + 80 + Math.random()*60), 1400, (v)=> currentMbps=v, easeOutCubic), 2100);
+        connecting = false;
+      }, 2100);
+    }
+
+    function resetDemo(){
+      connecting = false;
+      stopWeakIdle();
+      setStatus('bad', `<b>You're not connected</b> to satellite internet`);
+      metaLabel.textContent = `Latency 120 ms • Jitter 70 ms • Stream unstable`;
+      animateGauge(currentMbps, 0.2, 600, (v)=> currentMbps=v, easeOutCubic);
+      startWeakIdle();
+    }
+
+    /* ---------- Gauge animation ---------- */
+    function easeOutCubic(t){ return 1 - Math.pow(1 - t, 3); }
+    function animateGauge(from, to, duration=1200, onStep=(v)=>{}, easing=(t)=>t){
+      const start = performance.now();
+      function frame(now){
+        const p = Math.min(1, (now - start)/duration);
+        const v = from + (to - from) * easing(p);
+        setGauge(v);
+        onStep(v);
+        if (p < 1) requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    /* ---------- Boot ---------- */
+    // initial state
+    setGauge(0.2);
+    startWeakIdle();
+    updateActive();
+
+    // focus/click center behavior
+    cards.forEach((c,i)=>{
+      c.addEventListener('click', ()=>{ centerTo(i); });
+      c.addEventListener('focus', ()=>{ centerTo(i); });
+    });
+
+    // Recompute path length if layout changes (rare, but safe on resize)
+    window.addEventListener('resize', ()=>{
+      // After responsive SVG re-layout, lengths are stable, but keep this as safety:
+      arcLen = arcProgress.getTotalLength();
+      arcProgress.style.strokeDasharray = `${arcLen}`;
+      setGauge(currentMbps);
+    });
+  </script>
+</body>
+</html>
